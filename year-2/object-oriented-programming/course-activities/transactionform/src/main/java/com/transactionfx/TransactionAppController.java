@@ -145,7 +145,8 @@ public class TransactionAppController {
 
     private List<VBox> panes;
     private ArrayList<Transaction> transactions;
-
+    private static final BigDecimal MAX_FEE = new BigDecimal("99.99");
+    private static final BigDecimal MAX_TOTAL = new BigDecimal("999999.99");
 
     @FXML
     private void initialize() {
@@ -170,7 +171,8 @@ public class TransactionAppController {
         clmStatus.setCellValueFactory(new PropertyValueFactory<>("tranStatus"));
         clmTotal.setCellValueFactory(new PropertyValueFactory<>("totAmount"));
 
-        transactions = FileHandler.loadTransactions();
+        transactions = new ArrayList<>();
+        reloadTransactions();
 
         tblTransaction.getSelectionModel().selectedItemProperty().addListener((obs, oldTransaction, newTransaction) -> {
             if (newTransaction == null) {
@@ -189,6 +191,14 @@ public class TransactionAppController {
             lblItemPrice.setText(newTransaction.getItemPrice().toString());
             lblDeliveryFee.setText(newTransaction.getDelFee().toString());
         });
+    }
+    private void reloadTransactions() {
+        ArrayList<Transaction> loaded = DBConnection.selectTransactions();
+        if (loaded == null) {
+            lblOperationStatus.setText("Could not load records from the database.");
+            return;
+        }
+        transactions = loaded;
     }
     private void showPage(VBox chosen) {
         for (VBox pane : panes) {
@@ -254,23 +264,23 @@ public class TransactionAppController {
     @FXML
     void saveRecordButtonClicked(ActionEvent event) {
         String cusLastName = txtLastName.getText().trim();
-        if (!stringInputValidation("Last name", cusLastName)) {
+        if (!stringInputValidation("Last name", cusLastName, 100)) {
             return;
         }
         String cusFirstName = txtFirstName.getText().trim();
-        if (!stringInputValidation("First name", cusFirstName)) {
+        if (!stringInputValidation("First name", cusFirstName, 100)) {
             return;
         }
         String cusConNum = txtContactNumber.getText().trim();
-        if (!stringInputValidation("Contact number", cusConNum)) {
+        if (!stringInputValidation("Contact number", cusConNum, 11)) {
             return;
         }
         String delAddress = txtDeliveryAddress.getText().trim();
-        if (!stringInputValidation("Delivery address", delAddress)) {
+        if (!stringInputValidation("Delivery address", delAddress, 255)) {
             return;
         }
         String itemName = txtItemName.getText().trim();
-        if (!stringInputValidation("Item name", itemName)) {
+        if (!stringInputValidation("Item name", itemName, 50)) {
             return;
         }
         int quantity;
@@ -294,10 +304,13 @@ public class TransactionAppController {
             lblOperationStatus.setText("Delivery fee must be a number.");
             return;
         }
+        if (delFee.compareTo(MAX_FEE) > 0) {   
+            lblOperationStatus.setText("Fee cannot be more than " + MAX_FEE + ".");
+            return;
+        }
         
         // setting the new record using the inputs
         Transaction newTransaction = new Transaction();
-        newTransaction.setTranID(FileHandler.getLastTranId() + 1);
         newTransaction.setTranDate(LocalDate.now());
         newTransaction.setCusLastName(cusLastName);
         newTransaction.setCusFirstName(cusFirstName);
@@ -315,10 +328,14 @@ public class TransactionAppController {
             lblOperationStatus.setText(e.getMessage());
             return;
         }
-        transactions.add(newTransaction);
-        boolean isSuccess = FileHandler.saveTransactions(transactions);
-        if (isSuccess) {
+        if (newTransaction.getTotAmount().compareTo(MAX_TOTAL) > 0) {
+            lblOperationStatus.setText("Total cannot be more than " + MAX_TOTAL + ".");
+            return;
+        }
+        if (DBConnection.insertTransaction(newTransaction)) {
             lblOperationStatus.setText("New transaction record saved.");
+            reloadTransactions();
+            cleanAddForm();
         } else {
             lblOperationStatus.setText("Transaction record failed to save.");
         }
@@ -333,16 +350,7 @@ public class TransactionAppController {
     // clear button for add record pane
     @FXML
     void clearRecordButtonClicked(ActionEvent event) {
-        txtLastName.clear();
-        txtFirstName.clear();
-        txtContactNumber.clear();
-        txtDeliveryAddress.clear();
-        txtItemName.clear();
-        txtItemPrice.clear();
-        txtItemQuantity.clear();
-        txtDeliveryFee.clear();
-        cbPaymentMethod.setValue("GCash");
-        cbTransactionStatus.setValue("Pending");
+        cleanAddForm();
         lblOperationStatus.setText("Inputs cleared.");
     }
 
@@ -421,15 +429,15 @@ public class TransactionAppController {
             return;
         }
         String lastName = txtUpdLastName.getText().trim();
-        if (!stringInputValidation("Last name", lastName)) {
+        if (!stringInputValidation("Last name", lastName, 100)) {
             return;
         }
         String firstName = txtUpdFirstName.getText().trim();
-        if (!stringInputValidation("First name", firstName)) {
+        if (!stringInputValidation("First name", firstName, 100)) {
             return;
         }
         String contactNum = txtUpdContactNumber.getText().trim();
-        if (!stringInputValidation("Contact number", contactNum)) {
+        if (!stringInputValidation("Contact number", contactNum, 11)) {
             return;
         }
         transactionToUpdate.setCusLastName(lastName);
@@ -437,11 +445,12 @@ public class TransactionAppController {
         transactionToUpdate.setCusConNum(contactNum);
         transactionToUpdate.setTranStatus(cbUpdStatus.getValue());
 
-        if (FileHandler.saveTransactions(transactions)) {
+        if (DBConnection.updateTransaction(transactionToUpdate)){
             lblOperationStatus.setText("Transaction updated successfully.");
         } else {
             lblOperationStatus.setText("Transaction update failed.");
         }
+        reloadTransactions();
         cleanUpdForm();
     }
 
@@ -478,15 +487,27 @@ public class TransactionAppController {
             lblOperationStatus.setText("Search for a transaction first.");
             return;
         }
-        transactions.remove(transactionToDelete);
-        if (FileHandler.saveTransactions(transactions)) {
+        if (DBConnection.deleteTransaction(transactionToDelete)) {
             lblOperationStatus.setText("Transaction deleted successfully.");
+            reloadTransactions();
         } else {
             lblOperationStatus.setText("Transaction deletion failed.");
         }
         cleanDltForm();
     }
 
+    private void cleanAddForm() {
+        txtLastName.clear();
+        txtFirstName.clear();
+        txtContactNumber.clear();
+        txtDeliveryAddress.clear();
+        txtItemName.clear();
+        txtItemPrice.clear();
+        txtItemQuantity.clear();
+        txtDeliveryFee.clear();
+        cbPaymentMethod.setValue("GCash");
+        cbTransactionStatus.setValue("Pending");
+    }
     private void cleanUpdForm() {
         transactionToUpdate = null;
         txtUpdTransactionID.clear();
@@ -502,12 +523,19 @@ public class TransactionAppController {
         lblDltMessage.setText("Message");
     }
 
-    private boolean stringInputValidation(String info, String input) {
-        if (input.isBlank() || input.contains("\t")) {
-            lblOperationStatus.setText(info + " is required.");
+    private boolean stringInputValidation(String fieldName, String value, int maxLength) {
+        if (value == null || value.isEmpty()) {
+            lblOperationStatus.setText(fieldName + " cannot be empty.");
             return false;
-        } else {
-            return true;
         }
+        if (value.contains("\t")) {
+            lblOperationStatus.setText(fieldName + " cannot contain tabs.");
+            return false;
+        }
+        if (value.length() > maxLength) {
+            lblOperationStatus.setText(fieldName + " must be " + maxLength + " characters or less.");
+            return false;
+        }
+        return true;
     }
 }
