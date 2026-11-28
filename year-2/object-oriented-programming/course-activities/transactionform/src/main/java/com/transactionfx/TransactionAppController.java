@@ -11,6 +11,7 @@ import javafx.collections.FXCollections;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -37,7 +38,7 @@ public class TransactionAppController {
     private Label lblPaymentMethod;
     @FXML
     private Label lblTotalSales;
-    @FXML
+     @FXML
     private TextField txtSearch;
     @FXML
     private TextField txtDltTransactionID;
@@ -69,6 +70,16 @@ public class TransactionAppController {
     private TextField txtUpdLastName;
     @FXML
     private TextField txtUpdTransactionID;
+    @FXML
+    private TextField txtUpdDelAddress;
+    @FXML
+    private TextField txtUpdItem;
+    @FXML
+    private TextField txtUpdQuantity;
+    @FXML
+    private TextField txtUpdPrice;
+    @FXML
+    private TextField txtUpdDelFee;
 
     // table and columns
     @FXML
@@ -87,7 +98,7 @@ public class TransactionAppController {
     private TableColumn<Transaction, String> clmStatus;
     @FXML
     private TableColumn<Transaction, BigDecimal> clmTotal;
-
+    
     // combo boxes
     @FXML
     private ComboBox<String> cbPaymentMethod;
@@ -97,7 +108,15 @@ public class TransactionAppController {
     private ComboBox<String> cbTransactionStatus;
     @FXML
     private ComboBox<String> cbUpdStatus;
+    @FXML
+    private ComboBox<String> cbUpdPayMethod;
 
+    // date pickers
+    @FXML
+    private DatePicker dpTranDate;
+    @FXML
+    private DatePicker dpUpdDate;
+        
     // panes
     @FXML
     private VBox addRecordPane;
@@ -123,6 +142,7 @@ public class TransactionAppController {
         panes = List.of(addRecordPane, showRecordPane, updateRecordPane, deleteRecordPane, totalSalesPane);
         showPage(addRecordPane);
         setupComboBoxes();
+        setupDatePickers();
         setupColumns();
         transactions = new ArrayList<>();
         reloadTransactions();
@@ -133,11 +153,17 @@ public class TransactionAppController {
         cbPaymentMethod.getItems().addAll("GCash", "Cash");
         cbTransactionStatus.getItems().addAll("Pending", "Settled");
         cbUpdStatus.getItems().addAll("Pending", "Settled");
+        cbUpdPayMethod.getItems().addAll("GCash", "Cash");
         cbSearch.getItems().addAll("ID", "Last Name");
         cbPaymentMethod.setValue("GCash");
         cbTransactionStatus.setValue("Pending");
         cbUpdStatus.setValue("Pending");
+        cbUpdPayMethod.setValue("GCash");
         cbSearch.setValue("ID");
+    }
+
+    private void setupDatePickers() {
+        dpTranDate.setValue(LocalDate.now());
     }
 
     private void setupColumns() {
@@ -153,6 +179,10 @@ public class TransactionAppController {
     private void setupSelectionListener() {
         tblTransaction.getSelectionModel().selectedItemProperty().addListener((obs, oldTransaction, newTransaction) -> {
             showTransactionDetails(newTransaction);
+            if (newTransaction != null) {
+                lblOperationStatus.setText("Transaction #" + newTransaction.getRecordID()
+                        + " selected. Click Update Record or Delete Record to continue.");
+            }
         });
     }
 
@@ -190,6 +220,7 @@ public class TransactionAppController {
         }
         chosen.setVisible(true);
         chosen.setManaged(true);
+        lblOperationStatus.setText(" ");
     }
 
     private void showTransactions(List<Transaction> toShow) {
@@ -205,6 +236,13 @@ public class TransactionAppController {
     @FXML
     void deleteRecordButtonClicked(ActionEvent event) {
         showPage(deleteRecordPane);
+        Transaction selected = tblTransaction.getSelectionModel().getSelectedItem();
+        if (selected != null) {
+            txtDltTransactionID.setText(String.valueOf(selected.getRecordID()));
+            searchDltButtonClicked(event);
+        } else {
+            lblOperationStatus.setText("Enter a Transaction ID and press Search, or select a row in View List first.");
+        }
     }
 
     @FXML
@@ -215,6 +253,13 @@ public class TransactionAppController {
     @FXML
     void updateRecordButtonClicked(ActionEvent event) {
         showPage(updateRecordPane);
+        Transaction selected = tblTransaction.getSelectionModel().getSelectedItem();
+        if (selected != null) {
+            txtUpdTransactionID.setText(String.valueOf(selected.getRecordID()));
+            updateSearchButtonClicked(event);
+        } else {
+            lblOperationStatus.setText("Enter a Transaction ID and press Search, or select a row in View List first.");
+        }
     }
 
     @FXML
@@ -243,53 +288,27 @@ public class TransactionAppController {
 
     @FXML
     void saveRecordButtonClicked(ActionEvent event) {
+        LocalDate tranDate = dpTranDate.getValue();
         String cusLastName = txtLastName.getText().trim();
-        if (hasError(TransactionValidator.checkString("Last name", cusLastName, 100))) {
-            return;
-        }
         String cusFirstName = txtFirstName.getText().trim();
-        if (hasError(TransactionValidator.checkString("First name", cusFirstName, 100))) {
-            return;
-        }
         String cusConNum = txtContactNumber.getText().trim();
-        if (hasError(TransactionValidator.checkString("Contact number", cusConNum, 11))) {
-            return;
-        }
         String delAddress = txtDeliveryAddress.getText().trim();
-        if (hasError(TransactionValidator.checkString("Delivery address", delAddress, 255))) {
-            return;
-        }
         String itemName = txtItemName.getText().trim();
-        if (hasError(TransactionValidator.checkString("Item name", itemName, 50))) {
-            return;
-        }
-        int quantity;
         String quantityText = txtItemQuantity.getText().trim();
-        if (hasError(TransactionValidator.checkWholeNumber("Quantity", quantityText))) {
-            return;
-        } else {
-            quantity = Integer.parseInt(quantityText);
-        }
-        BigDecimal itemPrice;
         String itemPriceText = txtItemPrice.getText().trim();
-        if (hasError(TransactionValidator.checkNumber("Item price", itemPriceText, MAX_TOTAL))) {
-            return;
-        } else {
-            itemPrice = new BigDecimal(itemPriceText);
-        }
-        BigDecimal delFee;
         String delFeeText = txtDeliveryFee.getText().trim();
-        if (hasError(TransactionValidator.checkNumber("Delivery fee", delFeeText, MAX_FEE))) {
+
+        if (hasError(validateInputs(tranDate, cusLastName, cusFirstName, cusConNum, delAddress, itemName,
+                quantityText, itemPriceText, delFeeText))) {
             return;
-        } else {
-            delFee = new BigDecimal(delFeeText);
         }
 
         // setting the new record using the inputs
         Transaction newTransaction;
         try {
-            newTransaction = buildTransaction(cusLastName, cusFirstName, cusConNum, delAddress, itemName, quantity,
-                    itemPrice, delFee);
+            newTransaction = buildTransaction(tranDate, cusLastName, cusFirstName, cusConNum, delAddress, itemName,
+                    Integer.parseInt(quantityText), new BigDecimal(itemPriceText), new BigDecimal(delFeeText),
+                    cbPaymentMethod.getValue(), cbTransactionStatus.getValue());
         } catch (InvalidTransactionException e) {
             lblOperationStatus.setText(e.getMessage());
             return;
@@ -363,6 +382,14 @@ public class TransactionAppController {
             txtUpdFirstName.setText(transactionToUpdate.getCusFirstName());
             txtUpdContactNumber.setText(transactionToUpdate.getCusConNum());
             cbUpdStatus.setValue(transactionToUpdate.getTranStatus());
+            dpUpdDate.setValue(transactionToUpdate.getTranDate());
+            txtUpdDelAddress.setText(transactionToUpdate.getDelAddress());
+            txtUpdItem.setText(transactionToUpdate.getItem());
+            txtUpdQuantity.setText(String.valueOf(transactionToUpdate.getItemQuantity()));
+            txtUpdPrice.setText(transactionToUpdate.getItemPrice().toPlainString());
+            txtUpdDelFee.setText(transactionToUpdate.getDelFee().toPlainString());
+            cbUpdPayMethod.setValue(transactionToUpdate.getPayMethod());
+            lblOperationStatus.setText("Transaction found. Edit the details and press Update.");
         }
     }
 
@@ -372,29 +399,39 @@ public class TransactionAppController {
             lblOperationStatus.setText("Search for a transaction first.");
             return;
         }
+        LocalDate tranDate = dpUpdDate.getValue();
         String lastName = txtUpdLastName.getText().trim();
-        if (hasError(TransactionValidator.checkString("Last name", lastName, 100))) {
-            return;
-        }
         String firstName = txtUpdFirstName.getText().trim();
-        if (hasError(TransactionValidator.checkString("First name", firstName, 100))) {
-            return;
-        }
         String contactNum = txtUpdContactNumber.getText().trim();
-        if (hasError(TransactionValidator.checkString("Contact number", contactNum, 11))) {
+        String delAddress = txtUpdDelAddress.getText().trim();
+        String itemName = txtUpdItem.getText().trim();
+        String quantityText = txtUpdQuantity.getText().trim();
+        String itemPriceText = txtUpdPrice.getText().trim();
+        String delFeeText = txtUpdDelFee.getText().trim();
+
+        if (hasError(validateInputs(tranDate, lastName, firstName, contactNum, delAddress, itemName,
+                quantityText, itemPriceText, delFeeText))) {
             return;
         }
-        transactionToUpdate.setCusLastName(lastName);
-        transactionToUpdate.setCusFirstName(firstName);
-        transactionToUpdate.setCusConNum(contactNum);
-        transactionToUpdate.setTranStatus(cbUpdStatus.getValue());
 
-        if (DBConnection.updateTransaction(transactionToUpdate)) {
+        Transaction updatedTransaction;
+        try {
+            updatedTransaction = buildTransaction(tranDate, lastName, firstName, contactNum, delAddress, itemName,
+                    Integer.parseInt(quantityText), new BigDecimal(itemPriceText), new BigDecimal(delFeeText),
+                    cbUpdPayMethod.getValue(), cbUpdStatus.getValue());
+        } catch (InvalidTransactionException e) {
+            lblOperationStatus.setText(e.getMessage());
+            return;
+        }
+        updatedTransaction.setTranID(transactionToUpdate.getRecordID());
+
+        if (DBConnection.updateTransaction(updatedTransaction)) {
             lblOperationStatus.setText("Transaction updated successfully.");
         } else {
             lblOperationStatus.setText("Transaction update failed.");
         }
         reloadTransactions();
+        tblTransaction.getSelectionModel().clearSelection();
         cleanUpdForm();
     }
 
@@ -415,15 +452,14 @@ public class TransactionAppController {
             cleanDltForm();
             return;
         }
-
+        
         transactionToDelete = findTransactionById(tranID);
         if (transactionToDelete == null) {
             cleanDltForm();
             lblOperationStatus.setText("Transaction not found.");
         } else {
-            lblDltMessage.setText("Transaction # " + transactionToDelete.getRecordID() + ": "
-                    + transactionToDelete.getCusFirstName() + " " + transactionToDelete.getCusLastName() + " ("
-                    + transactionToDelete.getTranDate() + ")");
+            lblDltMessage.setText("Transaction # " + transactionToDelete.getRecordID() + ": " + transactionToDelete.getCusFirstName() + " " + transactionToDelete.getCusLastName() + " (" + transactionToDelete.getTranDate() + ")");
+            lblOperationStatus.setText("Transaction found. Press Delete to remove it.");
         }
     }
 
@@ -439,6 +475,7 @@ public class TransactionAppController {
         } else {
             lblOperationStatus.setText("Transaction deletion failed.");
         }
+        tblTransaction.getSelectionModel().clearSelection();
         cleanDltForm();
     }
 
@@ -451,17 +488,18 @@ public class TransactionAppController {
         return null;
     }
 
-    private Transaction buildTransaction(String cusLastName, String cusFirstName, String cusConNum, String delAddress,
-            String itemName, int quantity, BigDecimal itemPrice, BigDecimal delFee) throws InvalidTransactionException {
+    private Transaction buildTransaction(LocalDate tranDate, String cusLastName, String cusFirstName,
+            String cusConNum, String delAddress, String itemName, int quantity, BigDecimal itemPrice,
+            BigDecimal delFee, String payMethod, String tranStatus) throws InvalidTransactionException {
         Transaction transaction = new Transaction();
-        transaction.setTranDate(LocalDate.now());
+        transaction.setTranDate(tranDate);
         transaction.setCusLastName(cusLastName);
         transaction.setCusFirstName(cusFirstName);
         transaction.setCusConNum(cusConNum);
         transaction.setDelAddress(delAddress);
         transaction.setItem(itemName);
-        transaction.setTranStatus(cbTransactionStatus.getValue());
-        transaction.setPayMethod(cbPaymentMethod.getValue());
+        transaction.setTranStatus(tranStatus);
+        transaction.setPayMethod(payMethod);
         transaction.setItemQuantity(quantity);
         transaction.setItemPrice(itemPrice);
         transaction.setDelFee(delFee);
@@ -472,12 +510,34 @@ public class TransactionAppController {
         return transaction;
     }
 
-    private boolean hasError(String error) {
-        if (error != null) {
-            lblOperationStatus.setText(error);
-            return true;
+    // Checks every input of a transaction. Returns the first error message, or null if all are valid.
+    private String validateInputs(LocalDate tranDate, String lastName, String firstName, String conNum,
+            String delAddress, String itemName, String quantityText, String itemPriceText, String delFeeText) {
+        String[] errors = {
+                TransactionValidator.checkDate("Date", tranDate),
+                TransactionValidator.checkString("Last name", lastName, 100),
+                TransactionValidator.checkString("First name", firstName, 100),
+                TransactionValidator.checkString("Contact number", conNum, 11),
+                TransactionValidator.checkString("Delivery address", delAddress, 255),
+                TransactionValidator.checkString("Item name", itemName, 50),
+                TransactionValidator.checkWholeNumber("Quantity", quantityText),
+                TransactionValidator.checkNumber("Item price", itemPriceText, MAX_TOTAL),
+                TransactionValidator.checkNumber("Delivery fee", delFeeText, MAX_FEE)
+        };
+        for (String error : errors) {
+            if (error != null) {
+                return error;
+            }
         }
-        return false;
+        return null;
+    }
+
+    private boolean hasError(String error) {
+    if (error != null) {
+        lblOperationStatus.setText(error);
+        return true;
+    }
+    return false;
     }
 
     private void cleanAddForm() {
@@ -491,6 +551,7 @@ public class TransactionAppController {
         txtDeliveryFee.clear();
         cbPaymentMethod.setValue("GCash");
         cbTransactionStatus.setValue("Pending");
+        dpTranDate.setValue(LocalDate.now());
     }
 
     private void cleanUpdForm() {
@@ -499,6 +560,13 @@ public class TransactionAppController {
         txtUpdLastName.clear();
         txtUpdFirstName.clear();
         txtUpdContactNumber.clear();
+        txtUpdDelAddress.clear();
+        txtUpdItem.clear();
+        txtUpdQuantity.clear();
+        txtUpdPrice.clear();
+        txtUpdDelFee.clear();
+        dpUpdDate.setValue(null);
+        cbUpdPayMethod.setValue("GCash");
         cbUpdStatus.setValue("Pending");
     }
 

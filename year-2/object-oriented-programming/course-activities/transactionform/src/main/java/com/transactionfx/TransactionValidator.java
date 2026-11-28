@@ -1,6 +1,7 @@
 package com.transactionfx;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 public class TransactionValidator {
     public static String checkString(String fieldName, String value, int maxLength) {
@@ -32,8 +33,15 @@ public class TransactionValidator {
         } catch (NumberFormatException e) {
             return fieldName + " must be a number.";
         }
-        if (value.compareTo(max) > 0) {
+        if (value.compareTo(max) > 0) {   
             return fieldName + " cannot be more than " + max + ".";
+        }
+        return null;
+    }
+
+    public static String checkDate(String fieldName, LocalDate date) {
+        if (date == null) {
+            return fieldName + " cannot be empty.";
         }
         return null;
     }

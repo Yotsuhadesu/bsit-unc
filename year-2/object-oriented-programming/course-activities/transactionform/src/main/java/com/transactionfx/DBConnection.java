@@ -78,15 +78,23 @@ public class DBConnection {
     }
 
     public static boolean updateTransaction(Transaction transaction) {
-        String sql = "UPDATE tb_transaction SET last_name = ?, first_name = ?, con_number = ?, tran_status = ? WHERE id = ?;";
+        String sql = "UPDATE tb_transaction SET tran_date = ?, last_name = ?, first_name = ?, item = ?, total = ?, tran_status = ?, con_number = ?, del_address = ?, pay_method = ?, item_quantity = ?, item_price = ?, del_fee = ? WHERE id = ?;";
         try (Connection conn = DBConnection.getConnection();
             PreparedStatement ps = conn.prepareStatement(sql)) {
-            
-            ps.setString(1, transaction.getCusLastName());
-            ps.setString(2, transaction.getCusFirstName());
-            ps.setString(3, transaction.getCusConNum());
-            ps.setString(4, transaction.getTranStatus());
-            ps.setInt(5, transaction.getRecordID());
+
+            ps.setDate(1, java.sql.Date.valueOf(transaction.getTranDate())); // LocalDate -> sql Date
+            ps.setString(2, transaction.getCusLastName());
+            ps.setString(3, transaction.getCusFirstName());
+            ps.setString(4, transaction.getItem());
+            ps.setBigDecimal(5, transaction.getTotAmount());
+            ps.setString(6, transaction.getTranStatus());
+            ps.setString(7, transaction.getCusConNum());
+            ps.setString(8, transaction.getDelAddress());
+            ps.setString(9, transaction.getPayMethod());
+            ps.setInt(10, transaction.getItemQuantity());
+            ps.setBigDecimal(11, transaction.getItemPrice());
+            ps.setBigDecimal(12, transaction.getDelFee());
+            ps.setInt(13, transaction.getRecordID());
 
             return ps.executeUpdate() > 0;
         } catch(SQLException e) {

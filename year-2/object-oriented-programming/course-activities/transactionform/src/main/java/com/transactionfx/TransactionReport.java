@@ -2,35 +2,25 @@ package com.transactionfx;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.stream.Collectors;
 
 public class TransactionReport {
     public static ArrayList<Transaction> getPendingTransactions(ArrayList<Transaction> transactions) {
-        ArrayList<Transaction> pendingTransactions = new ArrayList<>();
-        for (Transaction transaction : transactions) {
-            if (transaction.getTranStatus().equalsIgnoreCase("Pending")) {
-                pendingTransactions.add(transaction);
-            }
-        }
-        return pendingTransactions;
+        return transactions.stream()
+                .filter(t -> t.getTranStatus().equalsIgnoreCase("Pending"))
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     public static ArrayList<Transaction> findByLastName(ArrayList<Transaction> transactions, String lastName) {
-        ArrayList<Transaction> result = new ArrayList<>();
-        for (Transaction t : transactions) {
-            if (lastName.equalsIgnoreCase(t.getCusLastName())) {
-                result.add(t);
-            }
-        }
-        return result;
+        return transactions.stream()
+                .filter(t -> lastName.equalsIgnoreCase(t.getCusLastName()))
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     public static BigDecimal getTotalSales(ArrayList<Transaction> transactions) {
-        BigDecimal total = BigDecimal.ZERO;
-        for (Transaction transaction : transactions) {
-            if (transaction.getTranStatus().equalsIgnoreCase("Settled")) {
-                total = total.add(transaction.getTotAmount());
-            }
-        }
-        return total;
+        return transactions.stream()
+                .filter(t -> t.getTranStatus().equalsIgnoreCase("Settled"))
+                .map(Transaction::getTotAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }
