@@ -10,6 +10,8 @@ import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
@@ -211,6 +213,7 @@ public class TransactionAppController {
             return;
         }
         transactions = loaded;
+        showTransactions(transactions);
     }
 
     private void showPage(VBox chosen) {
@@ -469,6 +472,12 @@ public class TransactionAppController {
             lblOperationStatus.setText("Search for a transaction first.");
             return;
         }
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                "Delete transaction #" + transactionToDelete.getRecordID() + "?",
+                ButtonType.YES, ButtonType.NO);
+        if (confirm.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) {
+            return;
+        }
         if (DBConnection.deleteTransaction(transactionToDelete)) {
             lblOperationStatus.setText("Transaction deleted successfully.");
             reloadTransactions();
@@ -518,6 +527,7 @@ public class TransactionAppController {
                 TransactionValidator.checkString("Last name", lastName, 100),
                 TransactionValidator.checkString("First name", firstName, 100),
                 TransactionValidator.checkString("Contact number", conNum, 11),
+                TransactionValidator.checkDigits("Contact number", conNum),
                 TransactionValidator.checkString("Delivery address", delAddress, 255),
                 TransactionValidator.checkString("Item name", itemName, 50),
                 TransactionValidator.checkWholeNumber("Quantity", quantityText),

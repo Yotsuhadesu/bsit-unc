@@ -17,6 +17,13 @@ public class TransactionValidator {
         return null;
     }
 
+    public static String checkDigits(String fieldName, String value) {
+        if (!value.matches("\\d+")) {
+            return fieldName + " must contain digits only.";
+        }
+        return null;
+    }
+
     public static String checkWholeNumber(String fieldName, String text) {
         try {
             Integer.parseInt(text);
